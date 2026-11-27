@@ -63,6 +63,11 @@ internal sealed class TrayContext : ApplicationContext
         _blinkTimer.Tick += (_, _) => OnBlinkTick();
 
         // React at once to plug/unplug and to DPI or theme changes.
+        // SystemEvents runs handlers through the SynchronizationContext that is current when they
+        // are added. Here (before Application.Run) there is none, so they would run on a
+        // background thread and touch the icon at the same time as the blink timer (crash).
+        // With the WinForms context, they run on this UI thread.
+        SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
         SystemEvents.DisplaySettingsChanged += OnForceRedraw;
         SystemEvents.UserPreferenceChanged += OnForceRedraw;
