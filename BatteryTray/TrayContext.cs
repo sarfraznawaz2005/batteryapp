@@ -26,6 +26,8 @@ internal sealed class TrayContext : ApplicationContext
     private Icon? _blankIcon;
     private bool _blinkHidden;
     private FullTextOverlay? _fullText;
+    private System.Media.SoundPlayer? _sound;
+    private bool _soundOn;
     // Windows often reports two levels in turns (for example 100% and 99%). Stay "charged" until
     // the level falls this much below the "charged to" level, so the blinking does not stop and
     // start each time.
@@ -111,6 +113,7 @@ internal sealed class TrayContext : ApplicationContext
                      && (percent >= chargedLevel || (_isCharged && percent >= chargedLevel - ChargedReleaseMargin));
         CheckAlerts(known, percent, pluggedIn);
         SetBlinking(_isCharged);
+        SetChargedSound(_isCharged && _settings.ChargedSoundEnabled);
         if (_isCharged && _settings.FullTextEnabled)
             ShowFullText();
         else
@@ -146,6 +149,33 @@ internal sealed class TrayContext : ApplicationContext
         }
         if (!on)
             _fullText?.SetBlinkOn(true);
+    }
+
+    /// <summary>
+    /// Plays the Windows alarm sound over and over while charged, and stops it otherwise. It plays
+    /// the file directly, so it also works when the Windows sound scheme is "No Sounds".
+    /// </summary>
+    private void SetChargedSound(bool on)
+    {
+        if (_soundOn == on)
+            return;
+        _soundOn = on;
+        if (!on)
+        {
+            _sound?.Stop();
+            return;
+        }
+        try
+        {
+            // Kept in a field: the sound plays in the background and needs the player to stay alive.
+            _sound ??= new System.Media.SoundPlayer(Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Media", "Alarm05.wav"));
+            _sound.PlayLooping();
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException)
+        {
+            // The sound file is missing or broken; the blinking still shows.
+        }
     }
 
     /// <summary>Switches between the normal icon and an empty one.</summary>
@@ -371,6 +401,8 @@ internal sealed class TrayContext : ApplicationContext
             _menu.Dispose();
             _currentIcon?.Dispose();
             _blankIcon?.Dispose();
+            _sound?.Stop();
+            _sound?.Dispose();
         }
         base.Dispose(disposing);
     }

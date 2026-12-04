@@ -19,8 +19,9 @@ It shows the current battery percentage as a number right in the tray, colored b
   automatically to fill the box. Off by default.
 - When plugged in and charged to the "Alert me when charged to" level or more (default 90%,
   including 100%), the tray icon and big "Battery Full!" text above the tray area blink together
-  until you unplug. This is not a Windows notification, so Windows cannot hide it. The text can be
-  turned off in Settings (on by default).
+  until you unplug. An alarm sound (Windows Alarm05.wav) plays over and
+  over until you unplug, also when the Windows sound scheme is "No Sounds". This is not a Windows
+  notification, so Windows cannot hide it. The text and the sound can each be turned off in Settings (on by default).
 - Alerts (Windows notifications), each shown once and re-armed when the state changes:
   - Battery low - when on battery and at or below the low battery level.
   - Battery charged - when plugged in and charged to 90% (configurable, 50-100%), to help

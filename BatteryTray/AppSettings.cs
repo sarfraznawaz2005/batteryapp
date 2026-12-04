@@ -37,6 +37,9 @@ public sealed class AppSettings
     /// </summary>
     public bool FullTextEnabled { get; set; } = true;
 
+    /// <summary>Play an alarm sound over and over while charged to ChargeAlertPercent or more.</summary>
+    public bool ChargedSoundEnabled { get; set; } = true;
+
     public bool StepAlertEnabled { get; set; } = true;
     public bool JumpAlertEnabled { get; set; } = true;
 

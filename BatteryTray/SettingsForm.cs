@@ -31,6 +31,7 @@ internal sealed class SettingsForm : Form
     private readonly NumericUpDown _threshold = new() { Minimum = 1, Maximum = 99, Width = 70 };
     private readonly CheckBox _lowAlert = new() { Text = "Alert me when the battery is low", AutoSize = true };
     private readonly CheckBox _chargeAlert = new() { Text = "Alert me when charged to", AutoSize = true };
+    private readonly CheckBox _chargedSound = new() { Text = "Play an alarm sound at that level until unplugged", AutoSize = true };
     private readonly CheckBox _fullTextAlert = new() { Text = "Show blinking \"Battery Full!\" text at that level", AutoSize = true };
     private readonly CheckBox _stepAlert = new() { Text = "Alert me at every 10% (100, 90 ... 10)", AutoSize = true };
     private readonly CheckBox _jumpAlert = new() { Text = "Alert me when the level jumps by more than 2%", AutoSize = true };
@@ -94,6 +95,7 @@ internal sealed class SettingsForm : Form
             Full(_lowAlert),
             Full(Inline(_chargeAlert, _chargeAlertPercent, Caption("%"))),
             Full(_fullTextAlert),
+            Full(_chargedSound),
             Full(_stepAlert),
             Full(_jumpAlert),
             Full(Inline(_trendAlert, _trendMinutes, Caption("minutes"))));
@@ -170,6 +172,7 @@ internal sealed class SettingsForm : Form
         _useBackground.CheckedChanged += (_, _) => { UpdateEnabledState(); _preview.Invalidate(); };
         _chargeAlert.CheckedChanged += (_, _) => UpdateEnabledState();
         _fullTextAlert.CheckedChanged += (_, _) => UpdateEnabledState();
+        _chargedSound.CheckedChanged += (_, _) => UpdateEnabledState();
         _trendAlert.CheckedChanged += (_, _) => UpdateEnabledState();
     }
 
@@ -179,8 +182,8 @@ internal sealed class SettingsForm : Form
         // With a background the text is sized automatically to fill the box.
         _fontSize.Enabled = !_useBackground.Checked;
         _shrink.Enabled = !_useBackground.Checked;
-        // The level is used by both the charged alert and the blinking text.
-        _chargeAlertPercent.Enabled = _chargeAlert.Checked || _fullTextAlert.Checked;
+        // The level is used by the charged alert, the blinking text and the alarm sound.
+        _chargeAlertPercent.Enabled = _chargeAlert.Checked || _fullTextAlert.Checked || _chargedSound.Checked;
         _trendMinutes.Enabled = _trendAlert.Checked;
     }
 
@@ -202,6 +205,7 @@ internal sealed class SettingsForm : Form
         _lowAlert.Checked = _settings.LowAlertEnabled;
         _chargeAlert.Checked = _settings.ChargeAlertEnabled;
         _fullTextAlert.Checked = _settings.FullTextEnabled;
+        _chargedSound.Checked = _settings.ChargedSoundEnabled;
         _stepAlert.Checked = _settings.StepAlertEnabled;
         _jumpAlert.Checked = _settings.JumpAlertEnabled;
         _chargeAlertPercent.Value = Math.Clamp(_settings.ChargeAlertPercent, 50, 100);
@@ -229,6 +233,7 @@ internal sealed class SettingsForm : Form
         LowAlertEnabled = _lowAlert.Checked,
         ChargeAlertEnabled = _chargeAlert.Checked,
         FullTextEnabled = _fullTextAlert.Checked,
+        ChargedSoundEnabled = _chargedSound.Checked,
         StepAlertEnabled = _stepAlert.Checked,
         JumpAlertEnabled = _jumpAlert.Checked,
         ChargeAlertPercent = (int)_chargeAlertPercent.Value,
