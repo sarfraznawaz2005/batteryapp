@@ -10,8 +10,8 @@ It shows the current battery percentage as a number right in the tray, colored b
   or unplugging the charger updates it at once; otherwise it checks every 10 seconds
   (configurable).
 - Colors by state, all configurable:
-  - **Green** while plugged in.
-  - **Dark** while on battery.
+  - **Green** while charging.
+  - **Dark** while not charging: on battery, or plugged in while the battery rests.
   - **Red** at or below the low battery level (default 30%).
   - **Orange** when full and plugged in.
 - Shows a plug symbol instead of "100" when full and plugged in (optional, on by default).
@@ -21,7 +21,7 @@ It shows the current battery percentage as a number right in the tray, colored b
   including 100%), the tray icon and big "Battery Full!" text above the tray area blink together
   until you unplug. An alarm sound (Windows Alarm05.wav) plays over and
   over until you unplug, also when the Windows sound scheme is "No Sounds". This is not a Windows
-  notification, so Windows cannot hide it. The text and the sound can each be turned off in Settings (on by default).
+  notification, so Windows cannot hide it. The blinking and the sound can each be turned off in Settings (on by default).
 - Alerts (Windows notifications), each shown once and re-armed when the state changes:
   - Battery low - when on battery and at or below the low battery level.
   - Battery charged - when plugged in and charged to 90% (configurable, 50-100%), to help
@@ -30,7 +30,8 @@ It shows the current battery percentage as a number right in the tray, colored b
   - Battery level jumped - when the level changes by more than 2% between two checks, for example "52% to 40%" (optional, on by default).
     The low and charged alerts win when they show at the same time.
 - Font, font size and bold are configurable. Long numbers such as "100" shrink to fit.
-- Hover the icon for details, e.g. `Battery: 64% - 3 h 12 min left`.
+- Hover the icon for details, e.g. `Battery: 64% - 3 h 12 min left` or
+  `Battery: 96% - plugged in, not charging`.
 - Start with Windows (optional, off by default).
 - Sharp at any display scale (tested at 250%), including the Settings window.
 

@@ -32,7 +32,7 @@ internal sealed class SettingsForm : Form
     private readonly CheckBox _lowAlert = new() { Text = "Alert me when the battery is low", AutoSize = true };
     private readonly CheckBox _chargeAlert = new() { Text = "Alert me when charged to", AutoSize = true };
     private readonly CheckBox _chargedSound = new() { Text = "Play an alarm sound at that level until unplugged", AutoSize = true };
-    private readonly CheckBox _fullTextAlert = new() { Text = "Show blinking \"Battery Full!\" text at that level", AutoSize = true };
+    private readonly CheckBox _fullTextAlert = new() { Text = "Blink the icon and \"Battery Full!\" text at that level", AutoSize = true };
     private readonly CheckBox _stepAlert = new() { Text = "Alert me at every 10% (100, 90 ... 10)", AutoSize = true };
     private readonly CheckBox _jumpAlert = new() { Text = "Alert me when the level jumps by more than 2%", AutoSize = true };
     private readonly NumericUpDown _chargeAlertPercent = new() { Minimum = 50, Maximum = 100, Width = 70 };
@@ -82,8 +82,8 @@ internal sealed class SettingsForm : Form
             Full(_shrink));
 
         var colorGroup = Group("Colors",
-            Row("Plugged in", _chargingBtn),
-            Row("On battery", _batteryBtn),
+            Row("Charging", _chargingBtn),
+            Row("Not charging", _batteryBtn),
             Row("Low battery", _lowBtn),
             Row("Full", _fullBtn),
             Full(_useBackground),
@@ -384,9 +384,9 @@ internal sealed class SettingsForm : Form
 
             (string? text, BatteryState state, string label)[] samples =
             {
-                ("85", BatteryState.Charging, "Plugged in"),
+                ("85", BatteryState.Charging, "Charging"),
                 (s.ShowPlugWhenFull ? null : "100", BatteryState.Full, "Full"),
-                ("64", BatteryState.OnBattery, "On battery"),
+                ("64", BatteryState.OnBattery, "Not charging"),
                 ($"{s.LowThreshold}", BatteryState.Low, "Low"),
             };
 

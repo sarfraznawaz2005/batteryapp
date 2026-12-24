@@ -102,8 +102,11 @@ internal sealed class TrayContext : ApplicationContext
         int percent = known ? (int)Math.Round(fraction * 100) : -1;
         bool pluggedIn = status.PowerLineStatus == PowerLineStatus.Online;
 
+        // The charger can be plugged in while the battery rests (Windows then drops this flag).
+        bool charging = pluggedIn && status.BatteryChargeStatus.HasFlag(BatteryChargeStatus.Charging);
+
         BatteryState state = pluggedIn && known && percent >= 100 ? BatteryState.Full
-            : pluggedIn ? BatteryState.Charging
+            : charging ? BatteryState.Charging
             : known && percent <= _settings.LowThreshold ? BatteryState.Low
             : BatteryState.OnBattery;
 
@@ -112,13 +115,13 @@ internal sealed class TrayContext : ApplicationContext
         _isCharged = known && pluggedIn
                      && (percent >= chargedLevel || (_isCharged && percent >= chargedLevel - ChargedReleaseMargin));
         CheckAlerts(known, percent, pluggedIn);
-        SetBlinking(_isCharged);
+        SetBlinking(_isCharged && _settings.FullTextEnabled);
         SetChargedSound(_isCharged && _settings.ChargedSoundEnabled);
         if (_isCharged && _settings.FullTextEnabled)
             ShowFullText();
         else
             _fullText?.Hide();
-        _notifyIcon.Text = BuildTooltip(known, percent, pluggedIn, status);
+        _notifyIcon.Text = BuildTooltip(known, percent, pluggedIn, charging, status);
 
         // null text means "draw the plug symbol".
         string? text = !known ? "--"
@@ -320,7 +323,7 @@ internal sealed class TrayContext : ApplicationContext
         _notifyIcon.ShowBalloonTip(10000, "Battery level", $"Battery is at {percent}%.", ToolTipIcon.Info);
     }
 
-    private static string BuildTooltip(bool known, int percent, bool pluggedIn, PowerStatus status)
+    private static string BuildTooltip(bool known, int percent, bool pluggedIn, bool charging, PowerStatus status)
     {
         if (!known)
             return "Battery: not found";
@@ -328,9 +331,7 @@ internal sealed class TrayContext : ApplicationContext
         string tip = $"Battery: {percent}%";
         if (pluggedIn)
         {
-            tip += status.BatteryChargeStatus.HasFlag(BatteryChargeStatus.Charging)
-                ? " - plugged in, charging"
-                : " - plugged in";
+            tip += charging ? " - plugged in, charging" : " - plugged in, not charging";
         }
         else if (status.BatteryLifeRemaining > 0)
         {
