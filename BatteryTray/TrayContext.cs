@@ -35,6 +35,10 @@ internal sealed class TrayContext : ApplicationContext
     private bool _isCharged;
     // Read once at app start: battery health changes over weeks, not minutes.
     private static readonly int? _healthPercent = BatteryHealth.ReadPercent();
+    // Some screens only have steps of 10%, so the real level can differ a little from the preset.
+    private const int BrightnessTolerance = 5;
+    private BrightnessPreset? _activePreset;
+    private PresetForm? _presetForm;
 
     public TrayContext()
     {
@@ -43,6 +47,8 @@ internal sealed class TrayContext : ApplicationContext
         // Settings is the default (bold) item, matching the double-click action.
         _menu = new TrayMenu(() => new TrayMenu.Item?[]
         {
+            new("Brightness", null, Children: BuildBrightnessItems()),
+            null,
             new("Settings...", ShowSettings, IsDefault: true),
             new("Start with Windows", ToggleStartup, Checked: StartupManager.IsEnabled()),
             null,
@@ -50,10 +56,18 @@ internal sealed class TrayContext : ApplicationContext
         });
 
         _notifyIcon = new NotifyIcon { Visible = true };
-        _notifyIcon.DoubleClick += (_, _) => ShowSettings();
+        _notifyIcon.DoubleClick += (_, _) =>
+        {
+            TrayMenu.Close(); // The first click opened it.
+            ShowSettings();
+        };
+        // The second click of a double-click must not open the menu again over the Settings window.
+        // MouseClick should skip it, but does not when the menu was open during the double-click.
+        bool isSecondClick = false;
+        _notifyIcon.MouseDown += (_, e) => isSecondClick = e.Clicks == 2;
         _notifyIcon.MouseUp += (_, e) =>
         {
-            if (e.Button == MouseButtons.Right)
+            if (!isSecondClick && e.Button is (MouseButtons.Left or MouseButtons.Right))
                 _menu.Show();
         };
 
@@ -77,6 +91,102 @@ internal sealed class TrayContext : ApplicationContext
         SystemEvents.UserPreferenceChanged += OnForceRedraw;
 
         UpdateIcon(force: true);
+
+        // Only the Default preset applies by itself. No message here if the screen does not support it.
+        if (ScreenBrightness.TrySet(_settings.DefaultPreset.Percent))
+            _activePreset = _settings.DefaultPreset;
+    }
+
+    private TrayMenu.Item?[] BuildBrightnessItems()
+    {
+        // Default is always first; the others are in alphabetical order.
+        var presets = _settings.CustomPresets.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Prepend(_settings.DefaultPreset).ToList();
+
+        // No check mark after the user changed the brightness in another way (keys, Windows settings).
+        bool activeStillSet = _activePreset != null && ScreenBrightness.Read() is int now
+                              && Math.Abs(now - _activePreset.Percent) <= BrightnessTolerance;
+
+        var items = new List<TrayMenu.Item?>();
+        items.AddRange(presets.Select(p => new TrayMenu.Item($"{p.Name} ({p.Percent}%)", () => ApplyPreset(p),
+            Checked: activeStillSet && p == _activePreset)));
+        items.Add(null);
+        items.Add(new("New Preset...", NewPreset));
+        // Not in a third menu level: near the screen edge it would open on top of the main menu.
+        items.AddRange(presets.Select(p => new TrayMenu.Item($"Edit {p.Name}...", () => EditPreset(p))));
+        return items.ToArray();
+    }
+
+    private void ApplyPreset(BrightnessPreset preset)
+    {
+        if (ScreenBrightness.TrySet(preset.Percent))
+            _activePreset = preset;
+        else
+            MessageBox.Show("Windows cannot change the brightness of this screen.", "Battery Tray",
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+    }
+
+    private void NewPreset()
+    {
+        var preset = new BrightnessPreset { Percent = ScreenBrightness.Read() is int now and >= BrightnessPreset.MinPercent ? now : 50 };
+        if (ShowPresetForm("New Preset", preset, canRename: true, canDelete: false) != DialogResult.OK)
+            return;
+        _settings.CustomPresets.Add(preset);
+        SavePresets();
+    }
+
+    private void EditPreset(BrightnessPreset preset)
+    {
+        bool isCustom = preset != _settings.DefaultPreset;
+        var result = ShowPresetForm("Edit Preset", preset, canRename: isCustom, canDelete: isCustom);
+        if (result == DialogResult.Abort)
+            _settings.CustomPresets.Remove(preset);
+        else if (result != DialogResult.OK)
+            return;
+        SavePresets();
+
+        // Show the new value at once, but only when this preset is the one in use.
+        if (result == DialogResult.OK && preset == _activePreset)
+            ApplyPreset(preset);
+    }
+
+    /// <summary>Shows the window and, on OK, writes the new values into the preset.</summary>
+    private DialogResult ShowPresetForm(string title, BrightnessPreset preset, bool canRename, bool canDelete)
+    {
+        // The tray menu still works while the window is open; allow only one window.
+        if (_presetForm != null)
+        {
+            _presetForm.Activate();
+            return DialogResult.Cancel;
+        }
+        using var form = _presetForm = new PresetForm(title, preset, canRename, canDelete);
+        try
+        {
+            var result = form.ShowDialog();
+            if (result == DialogResult.OK)
+            {
+                preset.Name = form.PresetName;
+                preset.Percent = form.Percent;
+            }
+            return result;
+        }
+        finally
+        {
+            _presetForm = null;
+        }
+    }
+
+    private void SavePresets()
+    {
+        try
+        {
+            _settings.Save();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show($"Could not save the presets.\n\n{ex.Message}", "Battery Tray",
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
     }
 
     private void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
@@ -391,6 +501,7 @@ internal sealed class TrayContext : ApplicationContext
         _blinkTimer.Stop();
         _fullText?.Close();
         _settingsForm?.Close();
+        _presetForm?.Close();
         _notifyIcon.Visible = false;
         base.ExitThreadCore();
     }

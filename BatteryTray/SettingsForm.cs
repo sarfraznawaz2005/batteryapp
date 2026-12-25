@@ -240,6 +240,10 @@ internal sealed class SettingsForm : Form
         TrendAlertEnabled = _trendAlert.Checked,
         TrendAlertMinutes = (int)_trendMinutes.Value,
         UpdateIntervalSeconds = (int)_interval.Value,
+        // Edited from the tray menu, not here. The same objects are shared, so changes made while
+        // this window is open are kept.
+        DefaultPreset = _settings.DefaultPreset,
+        CustomPresets = _settings.CustomPresets,
     };
 
     private void OnSave()

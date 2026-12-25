@@ -33,13 +33,18 @@ It shows the current battery percentage as a number right in the tray, colored b
 - Hover the icon for details, e.g. `Battery: 64% - 3 h 12 min left (Health: 80%)` or
   `Battery: 96% - plugged in, not charging (Health: 80%)`. Health is how much a full charge
   holds now, compared to when the battery was new. It is read once, when the app starts.
+- Brightness presets for the built-in screen, in the tray menu under **Brightness**:
+  - **Default** (85%) is applied each time the app starts. You can change its percentage.
+  - Add your own with **New Preset...**. They are applied only when you click them,
+    and are listed in alphabetical order below Default.
+  - Change or delete them with **Edit (name)...**. Most external monitors are not supported.
 - Start with Windows (optional, off by default).
 - Sharp at any display scale (tested at 250%), including the Settings window.
 
 ## Usage
 
 - **Double-click** the tray icon to open Settings.
-- **Right-click** the tray icon for Settings, Start with Windows, and Exit.
+- **Click** the tray icon (left or right) for Brightness, Settings, Start with Windows, and Exit.
 
 Tip: Windows may hide new tray icons behind the `^` arrow. Drag the icon onto the taskbar to
 keep it always visible.
@@ -77,10 +82,12 @@ Requires the .NET 8 SDK (`dotnet --version` should report 8.x).
 BatteryTray/             the app (WinForms, .NET 8)
   Program.cs              entry point, single-instance guard
   TrayContext.cs          tray icon, refresh timer, alerts
-  TrayMenu.cs             right-click menu (native Windows menu, DPI-aware)
+  TrayMenu.cs             tray menu (native Windows menu, DPI-aware)
   FullTextOverlay.cs      big "Battery Full!" text shown above the tray area
   BatteryHealth.cs        reads battery health from the battery driver
   IconRenderer.cs         draws the number / plug / background into the icon
+  ScreenBrightness.cs     reads and sets the screen brightness (display driver)
+  PresetForm.cs           window to add or edit a brightness preset
   AppSettings.cs          settings model, load/save as JSON
   SettingsForm.cs         Settings window (built in code, DPI-aware)
   ColorSwatchButton.cs    color picker button used in Settings

@@ -2,6 +2,16 @@ using System.Text.Json;
 
 namespace BatteryTray;
 
+/// <summary>A saved screen brightness that the user can apply from the tray menu.</summary>
+public sealed class BrightnessPreset
+{
+    /// <summary>Not 0: some screens go fully black there.</summary>
+    public const int MinPercent = 1;
+
+    public string Name { get; set; } = "";
+    public int Percent { get; set; } = 85;
+}
+
 /// <summary>User settings, stored as JSON in %AppData%\BatteryTray\settings.json.</summary>
 public sealed class AppSettings
 {
@@ -47,6 +57,12 @@ public sealed class AppSettings
     public bool TrendAlertEnabled { get; set; } = false;
     public int TrendAlertMinutes { get; set; } = 15;
 
+    /// <summary>Applied each time the app starts.</summary>
+    public BrightnessPreset DefaultPreset { get; set; } = new() { Name = "Default" };
+
+    /// <summary>Presets the user added. Applied only when the user clicks them.</summary>
+    public List<BrightnessPreset> CustomPresets { get; set; } = new();
+
     private static readonly string FolderPath =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BatteryTray");
 
@@ -89,6 +105,11 @@ public sealed class AppSettings
         TrendAlertMinutes = Math.Clamp(TrendAlertMinutes, 1, 240);
         if (string.IsNullOrWhiteSpace(FontFamily))
             FontFamily = "Segoe UI";
+        DefaultPreset ??= new() { Name = "Default" };
+        CustomPresets ??= new();
+        CustomPresets.RemoveAll(p => string.IsNullOrWhiteSpace(p?.Name));
+        foreach (var preset in CustomPresets.Prepend(DefaultPreset))
+            preset.Percent = Math.Clamp(preset.Percent, BrightnessPreset.MinPercent, 100);
         return this;
     }
 
