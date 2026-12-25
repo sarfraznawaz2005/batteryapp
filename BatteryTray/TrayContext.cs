@@ -33,6 +33,8 @@ internal sealed class TrayContext : ApplicationContext
     // start each time.
     private const int ChargedReleaseMargin = 3;
     private bool _isCharged;
+    // Read once at app start: battery health changes over weeks, not minutes.
+    private static readonly int? _healthPercent = BatteryHealth.ReadPercent();
 
     public TrayContext()
     {
@@ -342,6 +344,8 @@ internal sealed class TrayContext : ApplicationContext
         {
             tip += " - on battery";
         }
+        if (_healthPercent is int health)
+            tip += $" (Health: {health}%)";
         return tip.Length > 127 ? tip[..127] : tip;
     }
 

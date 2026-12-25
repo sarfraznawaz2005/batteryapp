@@ -30,8 +30,9 @@ It shows the current battery percentage as a number right in the tray, colored b
   - Battery level jumped - when the level changes by more than 2% between two checks, for example "52% to 40%" (optional, on by default).
     The low and charged alerts win when they show at the same time.
 - Font, font size and bold are configurable. Long numbers such as "100" shrink to fit.
-- Hover the icon for details, e.g. `Battery: 64% - 3 h 12 min left` or
-  `Battery: 96% - plugged in, not charging`.
+- Hover the icon for details, e.g. `Battery: 64% - 3 h 12 min left (Health: 80%)` or
+  `Battery: 96% - plugged in, not charging (Health: 80%)`. Health is how much a full charge
+  holds now, compared to when the battery was new. It is read once, when the app starts.
 - Start with Windows (optional, off by default).
 - Sharp at any display scale (tested at 250%), including the Settings window.
 
@@ -78,6 +79,7 @@ BatteryTray/             the app (WinForms, .NET 8)
   TrayContext.cs          tray icon, refresh timer, alerts
   TrayMenu.cs             right-click menu (native Windows menu, DPI-aware)
   FullTextOverlay.cs      big "Battery Full!" text shown above the tray area
+  BatteryHealth.cs        reads battery health from the battery driver
   IconRenderer.cs         draws the number / plug / background into the icon
   AppSettings.cs          settings model, load/save as JSON
   SettingsForm.cs         Settings window (built in code, DPI-aware)
