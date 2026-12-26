@@ -2,7 +2,10 @@ using System.Text.Json;
 
 namespace BatteryTray;
 
-/// <summary>A saved screen brightness that the user can apply from the tray menu.</summary>
+/// <summary>
+/// A saved screen brightness and power plan that the user can apply from the tray menu. The user
+/// sees it as a "profile"; the code keeps the older name, which is also used in settings.json.
+/// </summary>
 public sealed class BrightnessPreset
 {
     /// <summary>Not 0: some screens go fully black there.</summary>
@@ -10,6 +13,9 @@ public sealed class BrightnessPreset
 
     public string Name { get; set; } = "";
     public int Percent { get; set; } = 85;
+
+    /// <summary>The Windows power plan to switch to, or null to leave the plan as it is.</summary>
+    public Guid? PowerPlan { get; set; }
 }
 
 /// <summary>User settings, stored as JSON in %AppData%\BatteryTray\settings.json.</summary>

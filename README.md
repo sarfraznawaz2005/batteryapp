@@ -33,9 +33,11 @@ It shows the current battery percentage as a number right in the tray, colored b
 - Hover the icon for details, e.g. `Battery: 64% - 3 h 12 min left (Health: 80%)` or
   `Battery: 96% - plugged in, not charging (Health: 80%)`. Health is how much a full charge
   holds now, compared to when the battery was new. It is read once, when the app starts.
-- Brightness presets for the built-in screen, in the tray menu under **Brightness**:
-  - **Default** (85%) is applied each time the app starts. You can change its percentage.
-  - Add your own with **New Preset...**. They are applied only when you click them,
+- Profiles, in the tray menu under **Profiles**. Each sets the brightness of the built-in screen
+  and, if you want, the Windows power plan (Balanced, High performance, ...):
+  - **Default** (85%) is applied each time the app starts. You can change it, but not
+    rename or delete it.
+  - Add your own with **New Profile...**. They are applied only when you click them,
     and are listed in alphabetical order below Default.
   - Change or delete them with **Edit (name)...**. Most external monitors are not supported.
 - Start with Windows (optional, off by default).
@@ -44,7 +46,7 @@ It shows the current battery percentage as a number right in the tray, colored b
 ## Usage
 
 - **Double-click** the tray icon to open Settings.
-- **Click** the tray icon (left or right) for Brightness, Settings, Start with Windows, and Exit.
+- **Click** the tray icon (left or right) for Profiles, Settings, Start with Windows, and Exit.
 
 Tip: Windows may hide new tray icons behind the `^` arrow. Drag the icon onto the taskbar to
 keep it always visible.
@@ -87,7 +89,8 @@ BatteryTray/             the app (WinForms, .NET 8)
   BatteryHealth.cs        reads battery health from the battery driver
   IconRenderer.cs         draws the number / plug / background into the icon
   ScreenBrightness.cs     reads and sets the screen brightness (display driver)
-  PresetForm.cs           window to add or edit a brightness preset
+  PowerPlans.cs           lists and switches the Windows power plans
+  PresetForm.cs           window to add or edit a profile
   AppSettings.cs          settings model, load/save as JSON
   SettingsForm.cs         Settings window (built in code, DPI-aware)
   ColorSwatchButton.cs    color picker button used in Settings

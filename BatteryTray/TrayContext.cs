@@ -47,7 +47,7 @@ internal sealed class TrayContext : ApplicationContext
         // Settings is the default (bold) item, matching the double-click action.
         _menu = new TrayMenu(() => new TrayMenu.Item?[]
         {
-            new("Brightness", null, Children: BuildBrightnessItems()),
+            new("Profiles", null, Children: BuildProfileItems()),
             null,
             new("Settings...", ShowSettings, IsDefault: true),
             new("Start with Windows", ToggleStartup, Checked: StartupManager.IsEnabled()),
@@ -92,26 +92,26 @@ internal sealed class TrayContext : ApplicationContext
 
         UpdateIcon(force: true);
 
-        // Only the Default preset applies by itself. No message here if the screen does not support it.
-        if (ScreenBrightness.TrySet(_settings.DefaultPreset.Percent))
-            _activePreset = _settings.DefaultPreset;
+        // Only the Default preset applies by itself. No message here if something cannot be set.
+        TryApplyPreset(_settings.DefaultPreset);
     }
 
-    private TrayMenu.Item?[] BuildBrightnessItems()
+    private TrayMenu.Item?[] BuildProfileItems()
     {
         // Default is always first; the others are in alphabetical order.
         var presets = _settings.CustomPresets.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
             .Prepend(_settings.DefaultPreset).ToList();
 
-        // No check mark after the user changed the brightness in another way (keys, Windows settings).
+        // No check mark after the user changed the brightness or plan in another way (keys, Windows settings).
         bool activeStillSet = _activePreset != null && ScreenBrightness.Read() is int now
-                              && Math.Abs(now - _activePreset.Percent) <= BrightnessTolerance;
+                              && Math.Abs(now - _activePreset.Percent) <= BrightnessTolerance
+                              && (_activePreset.PowerPlan == null || _activePreset.PowerPlan == PowerPlans.ReadActive());
 
         var items = new List<TrayMenu.Item?>();
         items.AddRange(presets.Select(p => new TrayMenu.Item($"{p.Name} ({p.Percent}%)", () => ApplyPreset(p),
             Checked: activeStillSet && p == _activePreset)));
         items.Add(null);
-        items.Add(new("New Preset...", NewPreset));
+        items.Add(new("New Profile...", NewPreset));
         // Not in a third menu level: near the screen edge it would open on top of the main menu.
         items.AddRange(presets.Select(p => new TrayMenu.Item($"Edit {p.Name}...", () => EditPreset(p))));
         return items.ToArray();
@@ -119,17 +119,26 @@ internal sealed class TrayContext : ApplicationContext
 
     private void ApplyPreset(BrightnessPreset preset)
     {
-        if (ScreenBrightness.TrySet(preset.Percent))
-            _activePreset = preset;
-        else
-            MessageBox.Show("Windows cannot change the brightness of this screen.", "Battery Tray",
-                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        if (TryApplyPreset(preset) is string problem)
+            MessageBox.Show(problem, "Battery Tray", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+    }
+
+    /// <summary>Applies as much as possible. Returns what went wrong, or null.</summary>
+    private string? TryApplyPreset(BrightnessPreset preset)
+    {
+        bool planSet = preset.PowerPlan is not Guid plan || PowerPlans.TrySet(plan, preset.Percent);
+        // After the plan: the brightness belongs to the plan that is active.
+        bool brightnessSet = ScreenBrightness.TrySet(preset.Percent);
+        _activePreset = planSet && brightnessSet ? preset : null;
+        return !planSet ? "Windows cannot switch to the power plan of this profile. Edit the profile to pick another plan."
+            : !brightnessSet ? "Windows cannot change the brightness of this screen."
+            : null;
     }
 
     private void NewPreset()
     {
         var preset = new BrightnessPreset { Percent = ScreenBrightness.Read() is int now and >= BrightnessPreset.MinPercent ? now : 50 };
-        if (ShowPresetForm("New Preset", preset, canRename: true, canDelete: false) != DialogResult.OK)
+        if (ShowPresetForm("New Profile", preset, canRename: true, canDelete: false) != DialogResult.OK)
             return;
         _settings.CustomPresets.Add(preset);
         SavePresets();
@@ -138,7 +147,7 @@ internal sealed class TrayContext : ApplicationContext
     private void EditPreset(BrightnessPreset preset)
     {
         bool isCustom = preset != _settings.DefaultPreset;
-        var result = ShowPresetForm("Edit Preset", preset, canRename: isCustom, canDelete: isCustom);
+        var result = ShowPresetForm("Edit Profile", preset, canRename: isCustom, canDelete: isCustom);
         if (result == DialogResult.Abort)
             _settings.CustomPresets.Remove(preset);
         else if (result != DialogResult.OK)
@@ -167,6 +176,7 @@ internal sealed class TrayContext : ApplicationContext
             {
                 preset.Name = form.PresetName;
                 preset.Percent = form.Percent;
+                preset.PowerPlan = form.PowerPlan;
             }
             return result;
         }
@@ -184,7 +194,7 @@ internal sealed class TrayContext : ApplicationContext
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show($"Could not save the presets.\n\n{ex.Message}", "Battery Tray",
+            MessageBox.Show($"Could not save the profiles.\n\n{ex.Message}", "Battery Tray",
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
