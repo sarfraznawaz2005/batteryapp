@@ -35,11 +35,12 @@ It shows the current battery percentage as a number right in the tray, colored b
   holds now, compared to when the battery was new. It is read once, when the app starts.
 - Profiles, in the tray menu under **Profiles**. Each sets the brightness of the built-in screen
   and, if you want, the Windows power plan (Balanced, High performance, ...):
-  - **Default** (85%) is applied each time the app starts. You can change it, but not
-    rename or delete it.
-  - Add your own with **New Profile...**. They are applied only when you click them,
-    and are listed in alphabetical order below Default.
-  - Change or delete them with **Edit (name)...**. Most external monitors are not supported.
+  - **Plugged in** (85%) and **On battery** (60%) are always there. The app applies the right one
+    when it starts and each time you plug in or unplug the charger. You can change them, but not
+    rename or delete them.
+  - Add your own with **New Profile...**. They are applied only when you click them, and stay
+    until the charger is plugged in or unplugged, or the app starts again.
+  - Change a profile, or delete your own, with **Edit (name)...**. Most external monitors are not supported.
 - Start with Windows (optional, off by default).
 - Sharp at any display scale (tested at 250%), including the Settings window.
 

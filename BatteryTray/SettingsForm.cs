@@ -242,7 +242,8 @@ internal sealed class SettingsForm : Form
         UpdateIntervalSeconds = (int)_interval.Value,
         // Edited from the tray menu, not here. The same objects are shared, so changes made while
         // this window is open are kept.
-        DefaultPreset = _settings.DefaultPreset,
+        PluggedInPreset = _settings.PluggedInPreset,
+        OnBatteryPreset = _settings.OnBatteryPreset,
         CustomPresets = _settings.CustomPresets,
     };
 

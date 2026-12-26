@@ -39,6 +39,7 @@ internal sealed class TrayContext : ApplicationContext
     private const int BrightnessTolerance = 5;
     private BrightnessPreset? _activePreset;
     private PresetForm? _presetForm;
+    private bool? _onBattery; // Null until the first check.
 
     public TrayContext()
     {
@@ -91,29 +92,45 @@ internal sealed class TrayContext : ApplicationContext
         SystemEvents.UserPreferenceChanged += OnForceRedraw;
 
         UpdateIcon(force: true);
+    }
 
-        // Only the Default preset applies by itself. No message here if something cannot be set.
-        TryApplyPreset(_settings.DefaultPreset);
+    /// <summary>
+    /// Applies the "Plugged in" or "On battery" preset at app start and each time the charger is
+    /// plugged in or unplugged. No message if something cannot be set.
+    /// </summary>
+    private void AutoApplyPreset(PowerLineStatus power)
+    {
+        // Windows can say "unknown" for a moment, for example after sleep. That is not a change.
+        bool onBattery = power == PowerLineStatus.Unknown ? _onBattery ?? false : power == PowerLineStatus.Offline;
+        if (_onBattery == onBattery)
+            return;
+        _onBattery = onBattery;
+        TryApplyPreset(onBattery ? _settings.OnBatteryPreset : _settings.PluggedInPreset);
     }
 
     private TrayMenu.Item?[] BuildProfileItems()
     {
-        // Default is always first; the others are in alphabetical order.
-        var presets = _settings.CustomPresets.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
-            .Prepend(_settings.DefaultPreset).ToList();
+        // The two automatic presets are always first; the user's own are in alphabetical order.
+        BrightnessPreset[] automatic = [_settings.PluggedInPreset, _settings.OnBatteryPreset];
+        var custom = _settings.CustomPresets.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
 
         // No check mark after the user changed the brightness or plan in another way (keys, Windows settings).
         bool activeStillSet = _activePreset != null && ScreenBrightness.Read() is int now
                               && Math.Abs(now - _activePreset.Percent) <= BrightnessTolerance
                               && (_activePreset.PowerPlan == null || _activePreset.PowerPlan == PowerPlans.ReadActive());
 
-        var items = new List<TrayMenu.Item?>();
-        items.AddRange(presets.Select(p => new TrayMenu.Item($"{p.Name} ({p.Percent}%)", () => ApplyPreset(p),
-            Checked: activeStillSet && p == _activePreset)));
-        items.Add(null);
+        TrayMenu.Item ApplyItem(BrightnessPreset p) => new($"{p.Name} ({p.Percent}%)", () => ApplyPreset(p),
+            Checked: activeStillSet && p == _activePreset);
+
+        var items = new List<TrayMenu.Item?>(automatic.Select(ApplyItem)) { null };
+        if (custom.Count > 0)
+        {
+            items.AddRange(custom.Select(ApplyItem));
+            items.Add(null);
+        }
         items.Add(new("New Profile...", NewPreset));
         // Not in a third menu level: near the screen edge it would open on top of the main menu.
-        items.AddRange(presets.Select(p => new TrayMenu.Item($"Edit {p.Name}...", () => EditPreset(p))));
+        items.AddRange(automatic.Concat(custom).Select(p => new TrayMenu.Item($"Edit {p.Name}...", () => EditPreset(p))));
         return items.ToArray();
     }
 
@@ -146,7 +163,7 @@ internal sealed class TrayContext : ApplicationContext
 
     private void EditPreset(BrightnessPreset preset)
     {
-        bool isCustom = preset != _settings.DefaultPreset;
+        bool isCustom = _settings.CustomPresets.Contains(preset);
         var result = ShowPresetForm("Edit Profile", preset, canRename: isCustom, canDelete: isCustom);
         if (result == DialogResult.Abort)
             _settings.CustomPresets.Remove(preset);
@@ -223,6 +240,7 @@ internal sealed class TrayContext : ApplicationContext
         bool known = hasBattery && fraction is >= 0f and <= 1f;
         int percent = known ? (int)Math.Round(fraction * 100) : -1;
         bool pluggedIn = status.PowerLineStatus == PowerLineStatus.Online;
+        AutoApplyPreset(status.PowerLineStatus);
 
         // The charger can be plugged in while the battery rests (Windows then drops this flag).
         bool charging = pluggedIn && status.BatteryChargeStatus.HasFlag(BatteryChargeStatus.Charging);

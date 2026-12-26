@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace BatteryTray;
 
@@ -63,8 +64,14 @@ public sealed class AppSettings
     public bool TrendAlertEnabled { get; set; } = false;
     public int TrendAlertMinutes { get; set; } = 15;
 
-    /// <summary>Applied each time the app starts.</summary>
-    public BrightnessPreset DefaultPreset { get; set; } = new() { Name = "Default" };
+    private const string PluggedInName = "Plugged in", OnBatteryName = "On battery";
+
+    /// <summary>Applied when the charger is plugged in. Older versions saved it as "Default".</summary>
+    [JsonPropertyName("DefaultPreset")]
+    public BrightnessPreset PluggedInPreset { get; set; } = new() { Name = PluggedInName };
+
+    /// <summary>Applied when the charger is unplugged.</summary>
+    public BrightnessPreset OnBatteryPreset { get; set; } = new() { Name = OnBatteryName, Percent = 60 };
 
     /// <summary>Presets the user added. Applied only when the user clicks them.</summary>
     public List<BrightnessPreset> CustomPresets { get; set; } = new();
@@ -111,10 +118,13 @@ public sealed class AppSettings
         TrendAlertMinutes = Math.Clamp(TrendAlertMinutes, 1, 240);
         if (string.IsNullOrWhiteSpace(FontFamily))
             FontFamily = "Segoe UI";
-        DefaultPreset ??= new() { Name = "Default" };
+        PluggedInPreset ??= new AppSettings().PluggedInPreset;
+        PluggedInPreset.Name = PluggedInName;
+        OnBatteryPreset ??= new AppSettings().OnBatteryPreset;
+        OnBatteryPreset.Name = OnBatteryName;
         CustomPresets ??= new();
         CustomPresets.RemoveAll(p => string.IsNullOrWhiteSpace(p?.Name));
-        foreach (var preset in CustomPresets.Prepend(DefaultPreset))
+        foreach (var preset in CustomPresets.Append(PluggedInPreset).Append(OnBatteryPreset))
             preset.Percent = Math.Clamp(preset.Percent, BrightnessPreset.MinPercent, 100);
         return this;
     }
