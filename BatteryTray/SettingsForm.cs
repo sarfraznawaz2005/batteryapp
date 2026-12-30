@@ -43,6 +43,10 @@ internal sealed class SettingsForm : Form
     private readonly NumericUpDown _interval = new() { Minimum = 1, Maximum = 300, Width = 70 };
     private readonly CheckBox _startup = new() { Text = "Start with Windows", AutoSize = true };
 
+    // Power plans: one check box for each plan that this PC supports. Checked = in the Windows list.
+    private readonly List<(OptionalPlan Plan, CheckBox Box)> _plans = OptionalPlan.Supported()
+        .Select(p => (p, new CheckBox { Text = p.Name, AutoSize = true })).ToList();
+
     private readonly PreviewPanel _preview;
 
     public event Action<AppSettings>? SettingsSaved;
@@ -106,7 +110,9 @@ internal sealed class SettingsForm : Form
 
         var previewGroup = Group("Preview", Full(_preview));
 
-        var left = Column(textGroup, colorGroup);
+        var left = _plans.Count == 0
+            ? Column(textGroup, colorGroup)
+            : Column(textGroup, colorGroup, Group("Power plans to have in Windows", _plans.Select(p => Full(p.Box)).ToArray()));
         var right = Column(alertGroup, generalGroup, previewGroup);
 
         var save = DialogButton("Save");
@@ -213,6 +219,8 @@ internal sealed class SettingsForm : Form
         _trendMinutes.Value = Math.Clamp(_settings.TrendAlertMinutes, 1, 240);
         _interval.Value = Math.Clamp(_settings.UpdateIntervalSeconds, 1, 300);
         _startup.Checked = StartupManager.IsEnabled();
+        foreach (var (plan, box) in _plans)
+            box.Checked = plan.IsInstalled();
         UpdateEnabledState();
     }
 
@@ -250,6 +258,9 @@ internal sealed class SettingsForm : Form
     private void OnSave()
     {
         var updated = ReadValues();
+        var changedPlans = _plans.Where(p => p.Box.Checked != p.Plan.IsInstalled()).ToList();
+        if (!ConfirmPlanRemoval(changedPlans.Where(p => !p.Box.Checked).Select(p => p.Plan)))
+            return;
         try
         {
             updated.Save();
@@ -262,8 +273,29 @@ internal sealed class SettingsForm : Form
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
+        var failed = changedPlans.Where(p => !(p.Box.Checked ? p.Plan.TryAdd() : p.Plan.TryRemove())).ToList();
+        if (failed.Count > 0)
+            MessageBox.Show(this, "Windows could not add or remove: " + string.Join(", ", failed.Select(p => p.Plan.Name)),
+                Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         SettingsSaved?.Invoke(updated);
         Close();
+    }
+
+    /// <summary>Asks first when a profile uses a plan that is about to be removed.</summary>
+    private bool ConfirmPlanRemoval(IEnumerable<OptionalPlan> plans)
+    {
+        var profiles = _settings.CustomPresets.Prepend(_settings.OnBatteryPreset).Prepend(_settings.PluggedInPreset).ToList();
+        var used = new List<string>();
+        foreach (var plan in plans)
+        {
+            var ids = plan.InstalledIds();
+            used.AddRange(profiles.Where(p => p.PowerPlan is Guid id && ids.Contains(id))
+                .Select(p => $"{plan.Name} - used by the profile \"{p.Name}\""));
+        }
+        return used.Count == 0 || MessageBox.Show(this,
+            "These power plans are in use:\n\n" + string.Join("\n", used)
+            + "\n\nWithout the plan, the profile can only set the brightness. Remove anyway?",
+            Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
     }
 
     // ---- Layout helpers -------------------------------------------------------------

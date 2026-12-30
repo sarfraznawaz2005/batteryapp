@@ -41,13 +41,23 @@ It shows the current battery percentage as a number right in the tray, colored b
   - Add your own with **New Profile...**. They are applied only when you click them, and stay
     until the charger is plugged in or unplugged, or the app starts again.
   - Change a profile, or delete your own, with **Edit (name)...**. Most external monitors are not supported.
+- Add or remove Windows power plans in Settings: **Ultimate Performance** (or **High performance**
+  if the PC does not allow Ultimate), **Power saver** and **Quiet** (a copy of Balanced with turbo
+  boost off, for a cooler and quieter PC). Only plans that the PC allows are shown. To find out, the
+  app adds a missing plan for a moment and removes it again when Settings first opens. Removing a
+  plan also removes changes you made to it. Balanced always stays.
+- **Export Settings...** and **Import Settings...** in the tray menu save everything to one JSON file
+  and bring it back, also on another PC: all settings, all profiles, Start with Windows, and the
+  Windows power plans with their own settings. An import adds missing power plans and keeps plans
+  that are not in the file. Power settings that the PC does not have are skipped.
 - Start with Windows (optional, off by default).
 - Sharp at any display scale (tested at 250%), including the Settings window.
 
 ## Usage
 
 - **Double-click** the tray icon to open Settings.
-- **Click** the tray icon (left or right) for Profiles, Settings, Start with Windows, and Exit.
+- **Click** the tray icon (left or right) for Profiles, Settings, Export and Import,
+  Start with Windows, and Exit.
 
 Tip: Windows may hide new tray icons behind the `^` arrow. Drag the icon onto the taskbar to
 keep it always visible.
@@ -65,12 +75,15 @@ All data stays on your machine, under your own user account:
   back to the defaults.
 - "Start with Windows" writes one value under
   `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`. No admin rights are used
-  or required, and nothing is written to `HKEY_LOCAL_MACHINE`. The app never registers itself
-  on its own - only the menu item or an explicit Save in Settings changes it.
+  or required, and the app writes nothing to `HKEY_LOCAL_MACHINE` itself (Windows keeps its power
+  plans there). The app never registers itself
+  on its own - only the menu item, an explicit Save in Settings, or an import changes it.
+- An export file is written only where you choose. It is plain JSON and is not encrypted.
 
 ## Building
 
-Requires the .NET 8 SDK (`dotnet --version` should report 8.x).
+Requires the .NET 8 SDK, 8.0.400 or later (`dotnet --version` should report 8.x). `global.json` makes
+the build use it even when a newer SDK is also installed.
 
 - `build.bat` (or `build.ps1`) - stops any running instance, cleans, then publishes a slim,
   framework-dependent, single-file production exe to `publish\BatteryTray.exe`.
@@ -91,6 +104,9 @@ BatteryTray/             the app (WinForms, .NET 8)
   IconRenderer.cs         draws the number / plug / background into the icon
   ScreenBrightness.cs     reads and sets the screen brightness (display driver)
   PowerPlans.cs           lists and switches the Windows power plans
+  OptionalPlan.cs         adds and removes the extra power plans
+  SettingsBackup.cs       export and import of everything, as one JSON file
+  PlanBackup.cs           reads and restores one power plan for the export file
   PresetForm.cs           window to add or edit a profile
   AppSettings.cs          settings model, load/save as JSON
   SettingsForm.cs         Settings window (built in code, DPI-aware)

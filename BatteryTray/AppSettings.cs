@@ -109,7 +109,8 @@ public sealed class AppSettings
 
     public AppSettings Clone() => (AppSettings)MemberwiseClone();
 
-    private AppSettings Normalize()
+    /// <summary>Repairs values that are missing or out of range, for example after an edit by hand.</summary>
+    public AppSettings Normalize()
     {
         FontSizePx = Math.Clamp(FontSizePx, 6f, 64f);
         LowThreshold = Math.Clamp(LowThreshold, 1, 99);

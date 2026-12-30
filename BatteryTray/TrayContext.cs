@@ -39,6 +39,7 @@ internal sealed class TrayContext : ApplicationContext
     private const int BrightnessTolerance = 5;
     private BrightnessPreset? _activePreset;
     private PresetForm? _presetForm;
+    private bool _backupOpen; // An export or import window is open.
     private bool? _onBattery; // Null until the first check.
 
     public TrayContext()
@@ -51,6 +52,8 @@ internal sealed class TrayContext : ApplicationContext
             new("Profiles", null, Children: BuildProfileItems()),
             null,
             new("Settings...", ShowSettings, IsDefault: true),
+            new("Export Settings...", ExportSettings),
+            new("Import Settings...", ImportSettings),
             new("Start with Windows", ToggleStartup, Checked: StartupManager.IsEnabled()),
             null,
             new("Exit", ExitThread),
@@ -185,6 +188,8 @@ internal sealed class TrayContext : ApplicationContext
             _presetForm.Activate();
             return DialogResult.Cancel;
         }
+        if (_backupOpen)
+            return DialogResult.Cancel;
         using var form = _presetForm = new PresetForm(title, preset, canRename, canDelete);
         try
         {
@@ -502,6 +507,8 @@ internal sealed class TrayContext : ApplicationContext
 
     private void ShowSettings()
     {
+        if (_backupOpen)
+            return;
         if (_settingsForm is { IsDisposed: false })
         {
             _settingsForm.Activate();
@@ -509,15 +516,83 @@ internal sealed class TrayContext : ApplicationContext
         }
 
         _settingsForm = new SettingsForm(_settings.Clone());
-        _settingsForm.SettingsSaved += saved =>
-        {
-            _settings = saved;
-            ApplyTimerInterval();
-            UpdateIcon(force: true);
-        };
+        _settingsForm.SettingsSaved += UseSettings;
         _settingsForm.FormClosed += (_, _) => _settingsForm = null;
         _settingsForm.Show();
         _settingsForm.Activate();
+    }
+
+    private void UseSettings(AppSettings settings)
+    {
+        _settings = settings;
+        ApplyTimerInterval();
+        UpdateIcon(force: true);
+    }
+
+    private const string BackupFilter = "Battery Tray settings (*.json)|*.json";
+
+    private void ExportSettings() => RunBackup(() =>
+    {
+        using var dialog = new SaveFileDialog
+        {
+            Title = "Export Settings",
+            Filter = BackupFilter,
+            FileName = $"BatteryTray-settings-{DateTime.Now:yyyy-MM-dd}.json",
+        };
+        if (dialog.ShowDialog() != DialogResult.OK)
+            return;
+        SettingsBackup.Export(dialog.FileName, _settings);
+        MessageBox.Show("Settings, profiles and power plans are exported.", "Battery Tray",
+            MessageBoxButtons.OK, MessageBoxIcon.Information);
+    });
+
+    private void ImportSettings() => RunBackup(() =>
+    {
+        using var dialog = new OpenFileDialog { Title = "Import Settings", Filter = BackupFilter };
+        if (dialog.ShowDialog() != DialogResult.OK)
+            return;
+        var backup = SettingsBackup.Read(dialog.FileName);
+        if (MessageBox.Show("This replaces your settings and all profiles, and changes these Windows power plans "
+                + "to how they were when exported:\n\n" + string.Join("\n", backup.PowerPlans!.Select(p => p.Name))
+                + "\n\nOther power plans are kept. Continue?", "Battery Tray",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+            return;
+
+        // It shows the old settings, and a Save there would bring them back.
+        _settingsForm?.Close();
+        var problems = backup.Apply();
+        _activePreset = null;
+        _onBattery = null; // Apply the profile for "plugged in" or "on battery", as at app start.
+        UseSettings(backup.Settings!);
+        MessageBox.Show(problems.Count == 0 ? "Everything is imported."
+                : "Imported, except for:\n\n" + string.Join("\n", problems), "Battery Tray",
+            MessageBoxButtons.OK, problems.Count == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+    });
+
+    /// <summary>Runs an export or import, one at a time: the tray menu still works while a window is open.</summary>
+    private void RunBackup(Action action)
+    {
+        if (_presetForm != null)
+        {
+            _presetForm.Activate(); // Finish editing the profile first; an import would replace it.
+            return;
+        }
+        if (_backupOpen)
+            return;
+        _backupOpen = true;
+        try
+        {
+            action();
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            MessageBox.Show($"The export or import did not work.\n\n{ex.Message}", "Battery Tray",
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        finally
+        {
+            _backupOpen = false;
+        }
     }
 
     protected override void ExitThreadCore()

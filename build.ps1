@@ -21,6 +21,8 @@ foreach ($dir in @((Join-Path $root 'BatteryTray\bin'), (Join-Path $root 'Batter
 }
 
 Write-Host 'Publishing...' -ForegroundColor Cyan
+# dotnet looks for global.json (which picks the .NET 8 SDK) from the current folder.
+Push-Location $root
 dotnet publish $project `
     -c Release `
     -r win-x64 `
@@ -28,6 +30,7 @@ dotnet publish $project `
     -p:PublishSingleFile=true `
     -p:IncludeNativeLibrariesForSelfExtract=true `
     -o $publishDir
+Pop-Location
 
 if ($LASTEXITCODE -ne 0) { throw "Publish failed with exit code $LASTEXITCODE" }
 

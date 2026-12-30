@@ -21,6 +21,9 @@ foreach ($dir in @((Join-Path $root 'BatteryTray\bin'), (Join-Path $root 'Batter
 }
 
 Write-Host 'Running in dev mode...' -ForegroundColor Cyan
+# dotnet looks for global.json (which picks the .NET 8 SDK) from the current folder.
+Push-Location $root
 dotnet run --project $project -c Debug
+Pop-Location
 
 exit $LASTEXITCODE
