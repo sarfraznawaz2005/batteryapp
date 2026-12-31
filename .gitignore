@@ -1,7 +1,7 @@
+target/
+publish/
 bin/
 obj/
-publish/
-.vs/
-*.user
-*.suo
 *.log
+.rust-anything/
+verify/original/TrayContext.Patched.cs

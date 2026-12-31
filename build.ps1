@@ -1,38 +1,19 @@
-# Builds a slim, framework-dependent, single-file production exe.
-# "Framework-dependent" means it needs the .NET 8 Desktop Runtime already on the target
-# machine - that's what keeps the output small instead of bundling the whole runtime.
+# Builds the production exe: publish\BatteryTray.exe. It needs no runtime on the target machine.
 $ErrorActionPreference = 'Stop'
+$publishDir = Join-Path $PSScriptRoot 'publish'
+$exe = Join-Path $publishDir 'BatteryTray.exe'
 
-$root = Split-Path -Parent $MyInvocation.MyCommand.Path
-$project = Join-Path $root 'BatteryTray\BatteryTray.csproj'
-$publishDir = Join-Path $root 'publish'
+Write-Host 'Building...' -ForegroundColor Cyan
+cargo build --release --manifest-path (Join-Path $PSScriptRoot 'Cargo.toml')
+if ($LASTEXITCODE -ne 0) { throw "Build failed with exit code $LASTEXITCODE" }
 
-# A running copy locks its exe/dll files, so the clean step below would fail.
-$existing = Get-Process -Name 'BatteryTray' -ErrorAction SilentlyContinue
-if ($existing) {
+# A running copy locks its exe. Only the copy from this folder is stopped, not the C# version.
+$running = Get-Process -Name 'BatteryTray' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }
+if ($running) {
     Write-Host 'Stopping running instance...' -ForegroundColor Cyan
-    $existing | Stop-Process -Force
+    $running | Stop-Process -Force
     Start-Sleep -Milliseconds 300
 }
-
-Write-Host 'Cleaning previous build output...' -ForegroundColor Cyan
-foreach ($dir in @((Join-Path $root 'BatteryTray\bin'), (Join-Path $root 'BatteryTray\obj'), $publishDir)) {
-    if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
-}
-
-Write-Host 'Publishing...' -ForegroundColor Cyan
-# dotnet looks for global.json (which picks the .NET 8 SDK) from the current folder.
-Push-Location $root
-dotnet publish $project `
-    -c Release `
-    -r win-x64 `
-    --self-contained false `
-    -p:PublishSingleFile=true `
-    -p:IncludeNativeLibrariesForSelfExtract=true `
-    -o $publishDir
-Pop-Location
-
-if ($LASTEXITCODE -ne 0) { throw "Publish failed with exit code $LASTEXITCODE" }
-
-Write-Host ''
-Write-Host "Done: $publishDir\BatteryTray.exe" -ForegroundColor Green
+New-Item -ItemType Directory -Force $publishDir | Out-Null
+Copy-Item (Join-Path $PSScriptRoot 'target\release\BatteryTray.exe') $exe -Force
+Write-Host "Done: $exe" -ForegroundColor Green

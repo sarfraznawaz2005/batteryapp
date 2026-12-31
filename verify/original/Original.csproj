@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The C# app's own source files, with a few public methods on top, so that rust-anything can
+       record what the original does. Expects the C# project next to this one. -->
+  <PropertyGroup>
+    <AssemblyName>BatteryTrayOriginal</AssemblyName>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <OriginalDir>$(MSBuildThisFileDirectory)..\..\..\Battery\BatteryTray\</OriginalDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Doors.cs" />
+    <Compile Include="$(OriginalDir)*.cs" Exclude="$(OriginalDir)Program.cs;$(OriginalDir)TrayContext.cs" LinkBase="App" />
+    <Compile Include="TrayContext.Patched.cs" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,10 @@
+<Project>
+  <!-- Also used by the project that rust-anything makes to run Facade.cs. -->
+  <PropertyGroup>
+    <TargetPlatformIdentifier>Windows</TargetPlatformIdentifier>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="BatteryTrayOriginal" HintPath="$(MSBuildThisFileDirectory)..\original\bin\Release\net8.0-windows\BatteryTrayOriginal.dll" />
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
+  </ItemGroup>
+</Project>
