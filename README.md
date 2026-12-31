@@ -22,11 +22,14 @@ It shows the current battery percentage as a number right in the tray, colored b
   until you unplug. An alarm sound (Windows Alarm05.wav) plays over and
   over until you unplug, also when the Windows sound scheme is "No Sounds". This is not a Windows
   notification, so Windows cannot hide it. The blinking and the sound can each be turned off in Settings (on by default).
-- Alerts (Windows notifications), each shown once and re-armed when the state changes:
+- Alerts, each shown once and re-armed when the state changes. They show in the app's own small popup
+  above the tray, which stays until you click it. It is not a Windows notification, so Do Not Disturb
+  does not hide it:
   - Battery low - when on battery and at or below the low battery level.
   - Battery charged - when plugged in and charged to 90% (configurable, 50-100%), to help
     the battery last longer.
-  - Battery level - at every 10% step (100, 90 ... 10), once per step (optional, on by default).
+  - Battery level - at every 10% step (100, 90 ... 10), once per step (optional, on by default). A step
+    that is skipped, or passed while the PC sleeps, is told too.
   - Battery level jumped - when the level changes by more than 2% between two checks, for example "52% to 40%" (optional, on by default).
     The low and charged alerts win when they show at the same time.
 - Font, font size and bold are configurable. Long numbers such as "100" shrink to fit.
@@ -99,6 +102,8 @@ BatteryTray/             the app (WinForms, .NET 8)
   Program.cs              entry point, single-instance guard
   TrayContext.cs          tray icon, refresh timer, alerts
   TrayMenu.cs             tray menu (native Windows menu, DPI-aware)
+  AlertPopup.cs           small popup for the alerts, stays until clicked
+  StepTracker.cs          finds out when a 10% step is reached or passed
   FullTextOverlay.cs      big "Battery Full!" text shown above the tray area
   BatteryHealth.cs        reads battery health from the battery driver
   IconRenderer.cs         draws the number / plug / background into the icon

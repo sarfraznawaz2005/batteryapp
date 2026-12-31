@@ -14,13 +14,14 @@ internal sealed class TrayContext : ApplicationContext
     private string _lastKey = "";
     private bool _lowAlertShown;
     private bool _chargeAlertShown;
-    private const int NoMilestone = -1;
-    private int _lastMilestone = NoMilestone;
-    private bool _milestoneReady;
+    private const int UnknownPercent = -1;
+    private readonly StepTracker _steps = new();
+    private readonly List<(string Title, string Message, BatteryState? Color)> _newAlerts = new();
+    private AlertPopup? _alertPopup;
     private const int JumpThreshold = 2;
-    private int _lastPercent = NoMilestone;
+    private int _lastPercent = UnknownPercent;
     private DateTime _trendStartTime;
-    private int _trendStartPercent = NoMilestone;
+    private int _trendStartPercent = UnknownPercent;
     private const int BlinkIntervalMs = 600;
     private readonly System.Windows.Forms.Timer _blinkTimer;
     private Icon? _blankIcon;
@@ -226,8 +227,8 @@ internal sealed class TrayContext : ApplicationContext
         // The level can change a lot while the PC sleeps, so do not call that a jump.
         if (e.Mode == PowerModes.Resume)
         {
-            _lastPercent = NoMilestone;
-            _trendStartPercent = NoMilestone;
+            _lastPercent = UnknownPercent;
+            _trendStartPercent = UnknownPercent;
         }
         UpdateIcon(force: true);
     }
@@ -266,6 +267,7 @@ internal sealed class TrayContext : ApplicationContext
             ShowFullText();
         else
             _fullText?.Hide();
+        _alertPopup?.PlaceAboveTray(_fullText);
         _notifyIcon.Text = BuildTooltip(known, percent, pluggedIn, charging, status);
 
         // null text means "draw the plug symbol".
@@ -371,8 +373,7 @@ internal sealed class TrayContext : ApplicationContext
         {
             _lowAlertShown = true;
             alertShown = true;
-            _notifyIcon.ShowBalloonTip(10000, "Battery low",
-                $"Battery is at {percent}%. Plug in the charger.", ToolTipIcon.Warning);
+            AddAlert("Battery low", $"Battery is at {percent}%. Plug in the charger.", BatteryState.Low);
         }
 
         if (!pluggedIn)
@@ -383,18 +384,21 @@ internal sealed class TrayContext : ApplicationContext
         {
             _chargeAlertShown = true;
             alertShown = true;
-            _notifyIcon.ShowBalloonTip(10000, "Battery charged",
-                $"Battery is at {percent}%. You can unplug the charger to help the battery last longer.",
-                ToolTipIcon.Info);
+            AddAlert("Battery charged",
+                $"Battery is at {percent}%. You can unplug the charger to help the battery last longer.", BatteryState.Charging);
         }
 
         if (CheckJump(percent))
             alertShown = true;
 
-        if (_settings.StepAlertEnabled)
-            CheckMilestone(percent, alertShown);
+        // Always updated, so that turning the alert on later does not tell about an old step.
+        int? step = _steps.Update(percent);
+        if (step != null && _settings.StepAlertEnabled && !alertShown)
+            AddAlert("Battery level", step == percent ? $"Battery is at {percent}%."
+                : $"Battery passed {step}% and is now at {percent}%.");
 
         CheckTrend(percent);
+        ShowNewAlerts();
     }
 
     /// <summary>Every N minutes, shows how much the level changed since the last report.</summary>
@@ -402,12 +406,12 @@ internal sealed class TrayContext : ApplicationContext
     {
         if (!_settings.TrendAlertEnabled)
         {
-            _trendStartPercent = NoMilestone;
+            _trendStartPercent = UnknownPercent;
             return;
         }
 
         var now = DateTime.UtcNow;
-        if (_trendStartPercent == NoMilestone)
+        if (_trendStartPercent == UnknownPercent)
         {
             _trendStartTime = now;
             _trendStartPercent = percent;
@@ -420,9 +424,8 @@ internal sealed class TrayContext : ApplicationContext
 
         int change = percent - _trendStartPercent;
         string sign = change > 0 ? "+" : change < 0 ? "-" : "";
-        _notifyIcon.ShowBalloonTip(10000, $"Battery level at {percent}%",
-            $"{sign}{Math.Abs(change)}% past {elapsed.TotalMinutes:0.#} minutes from {_trendStartPercent}%",
-            ToolTipIcon.Info);
+        AddAlert($"Battery level at {percent}%",
+            $"{sign}{Math.Abs(change)}% past {elapsed.TotalMinutes:0.#} minutes from {_trendStartPercent}%");
 
         _trendStartTime = now;
         _trendStartPercent = percent;
@@ -434,38 +437,34 @@ internal sealed class TrayContext : ApplicationContext
         int previous = _lastPercent;
         _lastPercent = percent;
 
-        if (!_settings.JumpAlertEnabled || previous == NoMilestone || Math.Abs(percent - previous) <= JumpThreshold)
+        if (!_settings.JumpAlertEnabled || previous == UnknownPercent || Math.Abs(percent - previous) <= JumpThreshold)
             return false;
 
-        _notifyIcon.ShowBalloonTip(10000, "Battery level jumped",
-            $"Battery went from {previous}% to {percent}%.", ToolTipIcon.Warning);
+        AddAlert("Battery level jumped", $"Battery went from {previous}% to {percent}%.", BatteryState.Low);
         return true;
     }
 
-    /// <summary>
-    /// Shows a notice at every 10% step (100, 90 ... 10), once per step. The low and charged
-    /// alerts win: if one was shown in this check, the step notice is skipped.
-    /// </summary>
-    private void CheckMilestone(int percent, bool otherAlertShown)
+    /// <summary>Adds an alert to the ones of this check.</summary>
+    /// <param name="color">The state whose color to use (Low for a warning), or null for the normal color.</param>
+    private void AddAlert(string title, string message, BatteryState? color = null) =>
+        _newAlerts.Add((title, message, color));
+
+    /// <summary>Shows the alerts of this check together in one popup, the most important as its title.</summary>
+    private void ShowNewAlerts()
     {
-        int step = percent >= 10 && percent % 10 == 0 ? percent : NoMilestone;
-
-        // First check after app start only records the level; it does not notify.
-        if (!_milestoneReady)
-        {
-            _milestoneReady = true;
-            _lastMilestone = step;
+        if (_newAlerts.Count == 0)
             return;
-        }
+        var first = _newAlerts[0];
+        string message = string.Join("\n",
+            _newAlerts.Skip(1).Select(a => $"{a.Title}: {a.Message}").Prepend(first.Message));
+        bool warning = _newAlerts.Any(a => a.Color == BatteryState.Low);
+        BatteryState? color = warning ? BatteryState.Low : first.Color;
+        _newAlerts.Clear();
 
-        if (step == NoMilestone || step == _lastMilestone)
-            return;
-
-        _lastMilestone = step;
-        if (otherAlertShown)
-            return;
-
-        _notifyIcon.ShowBalloonTip(10000, "Battery level", $"Battery is at {percent}%.", ToolTipIcon.Info);
+        _alertPopup ??= new AlertPopup();
+        _alertPopup.ShowAlert(first.Title, message,
+            color is BatteryState state ? IconRenderer.ColorFor(state, _settings) : null);
+        (warning ? System.Media.SystemSounds.Exclamation : System.Media.SystemSounds.Asterisk).Play();
     }
 
     private static string BuildTooltip(bool known, int percent, bool pluggedIn, bool charging, PowerStatus status)
@@ -603,6 +602,7 @@ internal sealed class TrayContext : ApplicationContext
         _timer.Stop();
         _blinkTimer.Stop();
         _fullText?.Close();
+        _alertPopup?.Close();
         _settingsForm?.Close();
         _presetForm?.Close();
         _notifyIcon.Visible = false;
@@ -616,6 +616,7 @@ internal sealed class TrayContext : ApplicationContext
             _timer.Dispose();
             _blinkTimer.Dispose();
             _fullText?.Dispose();
+            _alertPopup?.Dispose();
             _notifyIcon.Dispose();
             _menu.Dispose();
             _currentIcon?.Dispose();
