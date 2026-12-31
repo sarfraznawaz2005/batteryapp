@@ -4,7 +4,9 @@ $publishDir = Join-Path $PSScriptRoot 'publish'
 $exe = Join-Path $publishDir 'BatteryTray.exe'
 
 Write-Host 'Building...' -ForegroundColor Cyan
-cargo build --release --manifest-path (Join-Path $PSScriptRoot 'Cargo.toml')
+# cargo looks for .cargo\config.toml from the current folder.
+Push-Location $PSScriptRoot
+try { cargo build --release } finally { Pop-Location }
 if ($LASTEXITCODE -ne 0) { throw "Build failed with exit code $LASTEXITCODE" }
 
 # A running copy locks its exe. Only the copy from this folder is stopped, not the C# version.

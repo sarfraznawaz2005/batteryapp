@@ -1,5 +1,4 @@
 //! BatteryTray: a small, offline battery indicator for the Windows system tray.
-//! The logic lives in this library so that the checks against the C# original run the same code.
 #![cfg(windows)]
 
 pub mod alerts;

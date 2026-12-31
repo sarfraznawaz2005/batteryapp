@@ -3,5 +3,4 @@ publish/
 bin/
 obj/
 *.log
-.rust-anything/
-verify/original/TrayContext.Patched.cs
+

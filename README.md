@@ -1,6 +1,7 @@
 # BatteryTray
 
-A small, offline battery indicator for the Windows system tray, built with WinForms on .NET 8.
+A small, offline battery indicator for the Windows system tray, written in Rust with the plain
+Windows API.
 
 It shows the current battery percentage as a number right in the tray, colored by state.
 
@@ -55,7 +56,7 @@ It shows the current battery percentage as a number right in the tray, colored b
   Windows power plans with their own settings. An import adds missing power plans and keeps plans
   that are not in the file. Power settings that the PC does not have are skipped.
 - Start with Windows (optional, off by default).
-- Sharp at any display scale (tested at 250%), including the Settings window.
+- Sharp at any display scale, including the Settings window.
 
 ## Usage
 
@@ -86,42 +87,53 @@ All data stays on your machine, under your own user account:
 
 ## Building
 
-Requires the .NET 8 SDK, 8.0.400 or later (`dotnet --version` should report 8.x). `global.json` makes
-the build use it even when a newer SDK is also installed.
+Requires Windows, Rust 1.85 or later for the MSVC target (`rustup` default on Windows), and the Visual
+Studio C++ build tools with the Windows SDK (its resource compiler puts the icon into the exe).
 
-- `build.bat` (or `build.ps1`) - stops any running instance, cleans, then publishes a slim,
-  framework-dependent, single-file production exe to `publish\BatteryTray.exe`.
-  "Framework-dependent" means it needs the .NET 8 Desktop Runtime already on the machine that
-  runs it - that's what keeps it small (about 300 KB) instead of bundling the whole runtime.
-- `run.bat` (or `run.ps1`) - stops any already-running instance, cleans, then runs the app
-  straight from source in dev mode (`dotnet run`, Debug config).
+- `build.bat` (or `build.ps1`) - builds the production exe, stops the copy that runs from
+  `publish`, and puts the new one in `publish\BatteryTray.exe` (about 650 KB). It does not start it.
+- `cargo run` - runs the app straight from source (debug build). Exit the running copy first: only
+  one can run at a time.
+- `cargo test` - runs the unit tests.
+
+The exe needs nothing else installed: no .NET, and no Visual C++ runtime. `.cargo/config.toml` builds
+that runtime into the exe, and cargo only reads it when run from the project folder.
 
 ## Project layout
 
 ```
-BatteryTray/             the app (WinForms, .NET 8)
-  Program.cs              entry point, single-instance guard
-  TrayContext.cs          tray icon, refresh timer, alerts
-  TrayMenu.cs             tray menu (native Windows menu, DPI-aware)
-  AlertPopup.cs           small popup for the alerts, closes by itself
-  StepTracker.cs          finds out when a 10% step is reached or passed
-  FullTextOverlay.cs      big "Battery Full!" text shown above the tray area
-  BatteryHealth.cs        reads battery health from the battery driver
-  IconRenderer.cs         draws the number / plug / background into the icon
-  ScreenBrightness.cs     reads and sets the screen brightness (display driver)
-  PowerPlans.cs           lists and switches the Windows power plans
-  OptionalPlan.cs         adds and removes the extra power plans
-  SettingsBackup.cs       export and import of everything, as one JSON file
-  PlanBackup.cs           reads and restores one power plan for the export file
-  PresetForm.cs           window to add or edit a profile
-  AppSettings.cs          settings model, load/save as JSON
-  SettingsForm.cs         Settings window (built in code, DPI-aware)
-  ColorSwatchButton.cs    color picker button used in Settings
-  StartupManager.cs       Start with Windows (HKCU Run key)
+src/
+  main.rs                 entry point
+  lib.rs                  list of the modules
+  tray.rs                 tray icon, refresh timer, runs the app
+  menu.rs                 tray menu (native Windows menu)
+  alerts.rs               decides the state, tooltip and alerts for a battery level
+  steps.rs                finds out when a 10% step is reached or passed
+  popup.rs                small popup for the alerts, closes by itself
+  overlay.rs              big "Battery Full!" text shown above the tray area
+  power.rs                reads the battery level and charger state
+  health.rs               reads battery health from the battery driver
+  render.rs               draws the number / plug / background into the icon
+  brightness.rs           reads and sets the screen brightness (display driver)
+  power_plans.rs          lists and switches the Windows power plans
+  optional_plan.rs        adds and removes the extra power plans
+  backup.rs               export and import of everything, as one JSON file
+  plan_backup.rs          reads and restores one power plan for the export file
+  settings.rs             settings model, load/save as JSON
+  settings_form.rs        Settings window
+  preset_form.rs          window to add or edit a profile
+  ui.rs                   controls and layout for the two windows, DPI-aware
+  startup.rs              Start with Windows (HKCU Run key)
+  color.rs, guid.rs, json.rs, log.rs, win.rs    small helpers
+assets/
   app.ico                 exe and window icon
-tools/
-  make-icon.ps1           regenerates BatteryTray/app.ico from code
+  app.manifest            Windows manifest for the exe
+.cargo/config.toml        builds the Visual C++ runtime into the exe
+build.rs                  puts the icon, version info and manifest into the exe
 ```
+
+The app was first written in C#. The Rust version uses the same settings and export files. The last C#
+version is in the git history, at commit `cd1352d`.
 
 ## License
 
