@@ -18,6 +18,7 @@ internal sealed class TrayContext : ApplicationContext
     private readonly StepTracker _steps = new();
     private readonly List<(string Title, string Message, BatteryState? Color)> _newAlerts = new();
     private AlertPopup? _alertPopup;
+    private const string LowTitle = "Battery low", ChargedTitle = "Battery charged";
     private const int JumpThreshold = 2;
     private int _lastPercent = UnknownPercent;
     private DateTime _trendStartTime;
@@ -363,6 +364,10 @@ internal sealed class TrayContext : ApplicationContext
         if (!known)
             return;
 
+        // The user did what the open alert asked for: plugged in when low, or unplugged when charged.
+        if (_alertPopup?.OpenTitle == (pluggedIn ? LowTitle : ChargedTitle))
+            _alertPopup.Hide();
+
         bool alertShown = false;
 
         if (pluggedIn || percent > _settings.LowThreshold)
@@ -373,7 +378,7 @@ internal sealed class TrayContext : ApplicationContext
         {
             _lowAlertShown = true;
             alertShown = true;
-            AddAlert("Battery low", $"Battery is at {percent}%. Plug in the charger.", BatteryState.Low);
+            AddAlert(LowTitle, $"Battery is at {percent}%. Plug in the charger.", BatteryState.Low);
         }
 
         if (!pluggedIn)
@@ -384,7 +389,7 @@ internal sealed class TrayContext : ApplicationContext
         {
             _chargeAlertShown = true;
             alertShown = true;
-            AddAlert("Battery charged",
+            AddAlert(ChargedTitle,
                 $"Battery is at {percent}%. You can unplug the charger to help the battery last longer.", BatteryState.Charging);
         }
 

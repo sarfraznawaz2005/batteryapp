@@ -3,8 +3,8 @@ using System.Runtime.InteropServices;
 namespace BatteryTray;
 
 /// <summary>
-/// Small window above the tray that shows the latest alert until the user clicks it. Used instead of
-/// Windows notifications, which go away after a few seconds and can be hidden by Do Not Disturb.
+/// Small window above the tray that shows the latest alert for some seconds, or until the user clicks
+/// it. Used instead of Windows notifications, which can be hidden by Do Not Disturb.
 /// It never takes the keyboard focus. Sizes are logical 96-DPI pixels, as in SettingsForm.
 /// </summary>
 internal sealed class AlertPopup : Form
@@ -13,9 +13,15 @@ internal sealed class AlertPopup : Form
     private static readonly Color _textColor = Color.FromArgb(32, 32, 32);
     private static readonly Color _infoColor = Color.FromArgb(37, 99, 235);
 
+    private const int ShowMs = 10_000;
+    private readonly System.Windows.Forms.Timer _closeTimer = new() { Interval = ShowMs };
+
     private readonly Panel _stripe = new() { Width = 5, Dock = DockStyle.Left };
     private readonly Label _title = TextLabel(11f, FontStyle.Bold, _textColor);
     private readonly Label _message = TextLabel(10f, FontStyle.Regular, _textColor);
+
+    /// <summary>The title of the alert on screen, or null when there is none.</summary>
+    public string? OpenTitle => Visible ? _title.Text : null;
 
     public AlertPopup()
     {
@@ -53,6 +59,9 @@ internal sealed class AlertPopup : Form
             part.Click += (_, _) => Hide();
         }
 
+        _closeTimer.Tick += (_, _) => Hide();
+        VisibleChanged += (_, _) => _closeTimer.Enabled = Visible;
+
         ResumeLayout(false);
         PerformLayout();
     }
@@ -83,6 +92,16 @@ internal sealed class AlertPopup : Form
         _stripe.BackColor = stripeColor ?? _infoColor;
         if (!Visible)
             Show();
+        // Start the time again when this alert replaces an open one.
+        _closeTimer.Stop();
+        _closeTimer.Start();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+            _closeTimer.Dispose();
+        base.Dispose(disposing);
     }
 
     /// <summary>Puts the window near the tray, on top of other windows.</summary>

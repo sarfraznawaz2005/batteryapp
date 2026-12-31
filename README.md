@@ -23,8 +23,9 @@ It shows the current battery percentage as a number right in the tray, colored b
   over until you unplug, also when the Windows sound scheme is "No Sounds". This is not a Windows
   notification, so Windows cannot hide it. The blinking and the sound can each be turned off in Settings (on by default).
 - Alerts, each shown once and re-armed when the state changes. They show in the app's own small popup
-  above the tray, which stays until you click it. It is not a Windows notification, so Do Not Disturb
-  does not hide it:
+  above the tray, which closes after 10 seconds or when you click it. "Battery low" also closes when
+  you plug in, and "Battery charged" when you unplug. It is not a Windows notification, so Do Not
+  Disturb does not hide it:
   - Battery low - when on battery and at or below the low battery level.
   - Battery charged - when plugged in and charged to 90% (configurable, 50-100%), to help
     the battery last longer.
@@ -102,7 +103,7 @@ BatteryTray/             the app (WinForms, .NET 8)
   Program.cs              entry point, single-instance guard
   TrayContext.cs          tray icon, refresh timer, alerts
   TrayMenu.cs             tray menu (native Windows menu, DPI-aware)
-  AlertPopup.cs           small popup for the alerts, stays until clicked
+  AlertPopup.cs           small popup for the alerts, closes by itself
   StepTracker.cs          finds out when a 10% step is reached or passed
   FullTextOverlay.cs      big "Battery Full!" text shown above the tray area
   BatteryHealth.cs        reads battery health from the battery driver
